@@ -1,0 +1,43 @@
+name: Build Unsigned IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Archive
+        run: |
+          xcodebuild clean archive \
+            -project SpatialARWorkspace.xcodeproj \
+            -scheme SpatialARWorkspace \
+            -configuration Release \
+            -archivePath build/SpatialARWorkspace.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/SpatialARWorkspace.xcarchive/Products/Applications/SpatialARWorkspace.app build/Payload/
+          cd build
+          zip -r SpatialARWorkspace.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpatialARWorkspace-IPA
+          path: build/SpatialARWorkspace.ipa
